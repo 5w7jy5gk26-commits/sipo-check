@@ -15,12 +15,18 @@ h1{font-size:22px;margin:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 button,label.file{flex:1;min-width:62px;padding:14px 8px;border:0;border-radius:14px;background:#333;color:#fff;font-size:17px;font-weight:700;text-align:center}
 button.active{background:#e30613}
-label.file{background:#005ca9}
+label.file{background:#005ca9;display:block}
 input[type=file]{display:none}
 canvas{width:100%;display:block;background:#222;touch-action:manipulation}
 #result{margin:12px;padding:16px;border-radius:16px;font-size:20px;font-weight:800;line-height:1.35}
 .ok{background:#087f23}.bad{background:#c62828}.wait{background:#333}
 small{display:block;font-weight:500;font-size:14px;opacity:.9;margin-top:6px}
+.galerie{margin:20px 12px;padding:16px;border:2px dashed #888;border-radius:12px;text-align:center}
+#bildVorschau{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px;justify-content:center}
+#bildVorschau .box{position:relative}
+#bildVorschau img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block}
+#bildVorschau .x{position:absolute;top:5px;right:5px;min-width:0;flex:none;width:34px;height:34px;padding:0;border-radius:50%;background:#c62828;font-size:16px}
+#alleLoeschen{margin-top:15px;width:100%}
 </style>
 </head>
 <body>
@@ -42,6 +48,16 @@ small{display:block;font-weight:500;font-size:14px;opacity:.9;margin-top:6px}
 
 <div id="result" class="wait">Foto aufnehmen, dann antippen: linke Schiene</div>
 <canvas id="c"></canvas>
+
+<div class="galerie">
+  <h3>Bilder hochladen und speichern</h3>
+  <p>Bild antippen, um es oben in den Check zu laden</p>
+  <label class="file">📷 Bild auswählen / Foto machen
+    <input type="file" id="bildUpload" accept="image/*" multiple>
+  </label>
+  <div id="bildVorschau"></div>
+  <button id="alleLoeschen">Alle Bilder löschen</button>
+</div>
 
 <script>
 const speeds=[
@@ -75,10 +91,22 @@ document.querySelectorAll('.room').forEach(b=>{
   };
 });
 
+function ladeBild(src){
+  const neu=new Image();
+  neu.onload=()=>{
+    img=neu;
+    canvas.width=img.naturalWidth;
+    canvas.height=img.naturalHeight;
+    points=[];draw();update();
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
+  neu.src=src;
+}
+
 document.getElementById('file').onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
-  img.onload=()=>{canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;points=[];draw();update()};
-  img.src=URL.createObjectURL(f);
+  ladeBild(URL.createObjectURL(f));
+  e.target.value='';
 };
 document.getElementById('reset').onclick=()=>{points=[];draw();update()};
 
@@ -122,8 +150,8 @@ function draw(){
       });
       ctx.setLineDash([]);
     };
-    line(gefahren,'orange',[25,18]); // Gefahrenbereich
-    line(soll(),'red',[]);           // inkl. Sicherheitsraum
+    line(gefahren,'orange',[25,18]);
+    line(soll(),'red',[]);
     ctx.strokeStyle='yellow';ctx.lineWidth=Math.max(4,canvas.width/350);
     ctx.beginPath();ctx.moveTo(centerX,0);ctx.lineTo(centerX,canvas.height);ctx.stroke();
   }
@@ -135,98 +163,74 @@ function draw(){
   });
 }
 update();
-</script>
-<div style="margin:20px 0; padding:16px; border:2px dashed #888; border-radius:12px; text-align:center;">
-  <h3>Bilder hochladen</h3>
-  <p>Tippe hier, um Bilder auszuwählen oder ein Foto zu machen</p>
-  <input type="file" id="bildUpload" accept="image/*" multiple style="width:100%;">
-  <div id="bildVorschau" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:15px; justify-content:center;"></div>
-  <button id="alleLoeschen" style="margin-top:15px;">Alle Bilder löschen</button>
-</div>
 
-<script>
-const upload = document.getElementById('bildUpload');
-const vorschau = document.getElementById('bildVorschau');
-let bilder = JSON.parse(localStorage.getItem('sipoBilder') || '[]');
+/* Gespeicherte Bilder */
+(function(){
+  const upload=document.getElementById('bildUpload');
+  const vorschau=document.getElementById('bildVorschau');
+  let bilder=[];
+  try{bilder=JSON.parse(localStorage.getItem('sipoBilder')||'[]')}catch(e){bilder=[]}
 
-function speichern() {
-  try {
-    localStorage.setItem('sipoBilder', JSON.stringify(bilder));
-  } catch (e) {
-    alert('Speicher voll. Bitte lösche ein paar Bilder.');
+  function speichern(){
+    try{localStorage.setItem('sipoBilder',JSON.stringify(bilder))}
+    catch(e){alert('Speicher voll. Bitte lösche ein paar Bilder.')}
   }
-}
-
-function anzeigen() {
-  vorschau.innerHTML = '';
-  bilder.forEach((src, index) => {
-    const box = document.createElement('div');
-    box.style.position = 'relative';
-
-    const img = document.createElement('img');
-    img.src = src;
-    img.style.width = '120px';
-    img.style.height = '120px';
-    img.style.objectFit = 'cover';
-    img.style.borderRadius = '10px';
-
-    const loeschen = document.createElement('button');
-    loeschen.textContent = '✕';
-    loeschen.style.position = 'absolute';
-    loeschen.style.top = '5px';
-    loeschen.style.right = '5px';
-    loeschen.onclick = () => {
-      bilder.splice(index, 1);
-      speichern();
-      anzeigen();
-    };
-
-    box.appendChild(img);
-    box.appendChild(loeschen);
-    vorschau.appendChild(box);
-  });
-}
-
-upload.addEventListener('change', function() {
-  for (const datei of this.files) {
-    if (!datei.type.startsWith('image/')) continue;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const max = 1000;
-        let w = img.width, h = img.height;
-        if (w > max || h > max) {
-          const faktor = max / Math.max(w, h);
-          w = Math.round(w * faktor);
-          h = Math.round(h * faktor);
-        }
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
-        bilder.push(canvas.toDataURL('image/jpeg', 0.8));
-        speichern();
-        anzeigen();
+  function anzeigen(){
+    vorschau.innerHTML='';
+    bilder.forEach((src,index)=>{
+      const wrap=document.createElement('div');
+      wrap.className='box';
+      const thumb=document.createElement('img');
+      thumb.src=src;
+      thumb.onclick=()=>ladeBild(src);
+      const x=document.createElement('button');
+      x.className='x';
+      x.textContent='✕';
+      x.onclick=ev=>{
+        ev.stopPropagation();
+        bilder.splice(index,1);
+        speichern();anzeigen();
       };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(datei);
+      wrap.appendChild(thumb);
+      wrap.appendChild(x);
+      vorschau.appendChild(wrap);
+    });
   }
-  this.value = '';
-});
 
-document.getElementById('alleLoeschen').onclick = () => {
-  if (confirm('Wirklich alle Bilder löschen?')) {
-    bilder = [];
-    speichern();
-    anzeigen();
-  }
-};
+  upload.addEventListener('change',function(){
+    for(const datei of this.files){
+      if(!datei.type.startsWith('image/'))continue;
+      const reader=new FileReader();
+      reader.onload=e=>{
+        const bild=new Image();
+        bild.onload=()=>{
+          const c2=document.createElement('canvas');
+          const max=1200;
+          let w=bild.width,h=bild.height;
+          if(w>max||h>max){
+            const f=max/Math.max(w,h);
+            w=Math.round(w*f);h=Math.round(h*f);
+          }
+          c2.width=w;c2.height=h;
+          c2.getContext('2d').drawImage(bild,0,0,w,h);
+          bilder.push(c2.toDataURL('image/jpeg',0.8));
+          speichern();anzeigen();
+        };
+        bild.src=e.target.result;
+      };
+      reader.readAsDataURL(datei);
+    }
+    this.value='';
+  });
 
-anzeigen();
+  document.getElementById('alleLoeschen').onclick=()=>{
+    if(confirm('Wirklich alle Bilder löschen?')){
+      bilder=[];speichern();anzeigen();
+    }
+  };
+
+  anzeigen();
+})();
 </script>
 </body>
 </html>
