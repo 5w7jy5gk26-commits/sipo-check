@@ -136,5 +136,97 @@ function draw(){
 }
 update();
 </script>
+<div style="margin:20px 0; padding:16px; border:2px dashed #888; border-radius:12px; text-align:center;">
+  <h3>Bilder hochladen</h3>
+  <p>Tippe hier, um Bilder auszuwählen oder ein Foto zu machen</p>
+  <input type="file" id="bildUpload" accept="image/*" multiple style="width:100%;">
+  <div id="bildVorschau" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:15px; justify-content:center;"></div>
+  <button id="alleLoeschen" style="margin-top:15px;">Alle Bilder löschen</button>
+</div>
+
+<script>
+const upload = document.getElementById('bildUpload');
+const vorschau = document.getElementById('bildVorschau');
+let bilder = JSON.parse(localStorage.getItem('sipoBilder') || '[]');
+
+function speichern() {
+  try {
+    localStorage.setItem('sipoBilder', JSON.stringify(bilder));
+  } catch (e) {
+    alert('Speicher voll. Bitte lösche ein paar Bilder.');
+  }
+}
+
+function anzeigen() {
+  vorschau.innerHTML = '';
+  bilder.forEach((src, index) => {
+    const box = document.createElement('div');
+    box.style.position = 'relative';
+
+    const img = document.createElement('img');
+    img.src = src;
+    img.style.width = '120px';
+    img.style.height = '120px';
+    img.style.objectFit = 'cover';
+    img.style.borderRadius = '10px';
+
+    const loeschen = document.createElement('button');
+    loeschen.textContent = '✕';
+    loeschen.style.position = 'absolute';
+    loeschen.style.top = '5px';
+    loeschen.style.right = '5px';
+    loeschen.onclick = () => {
+      bilder.splice(index, 1);
+      speichern();
+      anzeigen();
+    };
+
+    box.appendChild(img);
+    box.appendChild(loeschen);
+    vorschau.appendChild(box);
+  });
+}
+
+upload.addEventListener('change', function() {
+  for (const datei of this.files) {
+    if (!datei.type.startsWith('image/')) continue;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const max = 1000;
+        let w = img.width, h = img.height;
+        if (w > max || h > max) {
+          const faktor = max / Math.max(w, h);
+          w = Math.round(w * faktor);
+          h = Math.round(h * faktor);
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        bilder.push(canvas.toDataURL('image/jpeg', 0.8));
+        speichern();
+        anzeigen();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(datei);
+  }
+  this.value = '';
+});
+
+document.getElementById('alleLoeschen').onclick = () => {
+  if (confirm('Wirklich alle Bilder löschen?')) {
+    bilder = [];
+    speichern();
+    anzeigen();
+  }
+};
+
+anzeigen();
+</script>
 </body>
 </html>
